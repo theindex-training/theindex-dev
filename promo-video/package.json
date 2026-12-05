@@ -1,0 +1,15 @@
+{
+  "name": "theindex-promo-video",
+  "private": true,
+  "type": "module",
+  "description": "Records the trainee app's promo video from theindex-front's production build with demo data.",
+  "scripts": {
+    "explore": "node explore.mjs out/explore",
+    "check": "node record.mjs --check",
+    "record": "node record.mjs",
+    "compose": "node compose.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}
