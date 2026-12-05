@@ -24,7 +24,7 @@ Special badges never appear (they stay a surprise), nor do the holiday decoratio
 | `compose.mjs` | The final video: the recording in a phone frame on a dark background, the status bar (20:45; white glyphs while the app is dark), a logo card at the start and at the end, and one clip per scene. |
 | `explore.mjs` | Full-page screenshots of the trainee's pages with the demo data, to check data changes quickly. |
 | `voiceover.md` | The Bulgarian voice-over, scene by scene with timings. |
-| `assets/` | The portraits and badge artwork used in the demo (the portraits were provided for the video and are nobody from the gym). |
+| `assets/` | The portraits and badge artwork used in the demo (the portraits were provided for this video). |
 
 ## Run it
 
