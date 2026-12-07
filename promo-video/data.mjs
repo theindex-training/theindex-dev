@@ -116,6 +116,30 @@ const ATTENDANCE = TRAINING_DAYS.map(([day, time, coach, subscriptionId], index)
   };
 }).reverse();
 
+/** The Stats page (`GET /api/trainees/me/training-insights`), worked out from her trainings. */
+function trainingInsights() {
+  const count = (key) => {
+    const counts = new Map();
+    for (const day of TRAINING_DAYS) counts.set(key(day), (counts.get(key(day)) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const weekdayOf = ([day]) => new Date(`${day}T12:00:00Z`).getUTCDay();
+  const partner = (key, together) => {
+    const [, name, file] = people[key];
+    return { traineeId: `tr-${key}`, traineeName: name, trainingsTogether: together, photoUrl: photo(file) };
+  };
+  return {
+    traineeId: ME.traineeId,
+    totalAttendances: TRAINING_DAYS.length,
+    topTrainingPartners: [partner('elena', 15), partner('kaloyan', 12), partner('viktoria', 9), partner('ivan', 6), partner('desislava', 4)],
+    topTrainers: count(([, , coach]) => coach).map(([coach, n]) => ({ trainerId: TRAINERS[coach].id, trainerName: TRAINERS[coach].name, trainingsCount: n })),
+    topGyms: [{ gymId: WEST.id, gymName: WEST.name, trainingsCount: TRAINING_DAYS.length }],
+    topWeekdays: count(weekdayOf).map(([d, n]) => ({ weekday: DAY_NAMES[d], weekdayNumber: d === 0 ? 7 : d, trainingsCount: n })),
+    topTimeSlots: count(([, time]) => time).map(([time, n]) => ({ timeSlot: time, trainingsCount: n })),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // The schedule: West Gym's week of 11–17 January (and Център's, for the gym switch)
 // ---------------------------------------------------------------------------------------------
@@ -732,6 +756,7 @@ export function createApi() {
     ['GET', `/api/attendance/trainees/${ME.traineeId}`, () => ATTENDANCE],
     ['GET', `/api/trainees/${ME.traineeId}/subscriptions`, () => SUBSCRIPTIONS],
     ['GET', '/api/plans', () => PLANS],
+    ['GET', '/api/trainees/me/training-insights', () => trainingInsights()],
     ['GET', '/api/trainees/me/year-in-review', (q) => ({ year: Number(q.year), trainings: 0, firstTrainingOn: null, favouriteTime: null, longestStreakWeeks: 0, topTrainer: null, busiestMonth: null })],
 
     // Schedule and bookings
