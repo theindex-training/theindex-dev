@@ -71,43 +71,47 @@ const SUBSCRIPTIONS = [
   { id: 'sub-1', traineeId: ME.traineeId, planId: 'plan-8', type: 'PUNCH', status: 'EXHAUSTED', paidCents: 7000, startsAt: iso('2026-10-06', '00:00'), endsAt: null, initialCredits: 8, remainingCredits: 0, createdAt: iso('2026-10-06', '18:00') },
 ];
 
-/** Мария's trainings since October: 23, the last 8 weeks in a row (Unbroken, level 4). */
+/** Мария's trainings since October: 23, the last 8 weeks in a row (Unbroken, level 4); a few early ones at Център. */
 const TRAINING_DAYS = [
   ['2026-10-06', '18:30', 'nikolay', 'sub-1'],
   ['2026-10-09', '18:30', 'georgi', 'sub-1'],
   ['2026-10-14', '07:00', 'georgi', 'sub-1'],
-  ['2026-10-20', '18:30', 'nikolay', 'sub-1'],
+  ['2026-10-21', '18:30', 'nikolay', 'sub-1'],
   ['2026-10-23', '18:30', 'georgi', 'sub-1'],
   ['2026-11-03', '18:30', 'nikolay', 'sub-1'],
   ['2026-11-05', '18:30', 'nikolay', 'sub-1'],
-  ['2026-11-10', '07:00', 'georgi', 'sub-1'],
+  ['2026-11-11', '07:00', 'georgi', 'sub-1', 'center'],
   ['2026-11-24', '18:30', 'nikolay', 'sub-2'],
   ['2026-11-27', '18:30', 'georgi', 'sub-2'],
-  ['2026-12-01', '18:30', 'nikolay', 'sub-2'],
+  ['2026-11-30', '18:30', 'nikolay', 'sub-2'],
   ['2026-12-03', '18:30', 'nikolay', 'sub-2'],
-  ['2026-12-08', '07:00', 'georgi', 'sub-2'],
-  ['2026-12-15', '18:30', 'nikolay', 'sub-2'],
+  ['2026-12-08', '07:00', 'georgi', 'sub-2', 'center'],
+  ['2026-12-16', '18:30', 'nikolay', 'sub-2'],
   ['2026-12-17', '18:30', 'georgi', 'sub-2'],
   ['2026-12-22', '18:30', 'nikolay', 'sub-2'],
-  ['2026-12-29', '18:30', 'georgi', 'sub-3'],
+  ['2026-12-30', '18:30', 'georgi', 'sub-3'],
   ['2027-01-04', '18:30', 'nikolay', 'sub-3'],
   ['2027-01-05', '18:30', 'georgi', 'sub-3'],
-  ['2027-01-07', '07:00', 'georgi', 'sub-3'],
+  ['2027-01-07', '07:00', 'georgi', 'sub-3', 'center'],
   ['2027-01-09', '10:00', 'nikolay', 'sub-3'],
-  ['2027-01-12', '18:30', 'nikolay', 'sub-3'],
+  ['2027-01-11', '18:30', 'nikolay', 'sub-3'],
   ['2027-01-14', '18:30', 'nikolay', 'sub-3'],
 ];
 
-const ATTENDANCE = TRAINING_DAYS.map(([day, time, coach, subscriptionId], index) => {
+const gymOf = ([, , , , gym]) => (gym === 'center' ? CENTER : WEST);
+
+const ATTENDANCE = TRAINING_DAYS.map((training, index) => {
+  const [day, time, coach, subscriptionId] = training;
   const trainer = TRAINERS[coach];
+  const gym = gymOf(training);
   const trainedAt = iso(day, time);
   return {
     id: `att-${index + 1}`,
     traineeId: ME.traineeId,
     trainerId: trainer.id,
     trainer,
-    locationId: WEST.id,
-    location: WEST,
+    locationId: gym.id,
+    location: gym,
     trainedAt,
     subscriptionId,
     gymSubscriptionId: null,
@@ -134,7 +138,10 @@ function trainingInsights() {
     totalAttendances: TRAINING_DAYS.length,
     topTrainingPartners: [partner('elena', 15), partner('kaloyan', 12), partner('viktoria', 9), partner('ivan', 6), partner('desislava', 4)],
     topTrainers: count(([, , coach]) => coach).map(([coach, n]) => ({ trainerId: TRAINERS[coach].id, trainerName: TRAINERS[coach].name, trainingsCount: n })),
-    topGyms: [{ gymId: WEST.id, gymName: WEST.name, trainingsCount: TRAINING_DAYS.length }],
+    topGyms: count((training) => gymOf(training).id).map(([id, n]) => {
+      const gym = id === CENTER.id ? CENTER : WEST;
+      return { gymId: gym.id, gymName: gym.name, trainingsCount: n };
+    }),
     topWeekdays: count(weekdayOf).map(([d, n]) => ({ weekday: DAY_NAMES[d], weekdayNumber: d === 0 ? 7 : d, trainingsCount: n })),
     topTimeSlots: count(([, time]) => time).map(([time, n]) => ({ timeSlot: time, trainingsCount: n })),
   };
@@ -494,14 +501,6 @@ function feedPosts(state) {
       can: can(),
     },
     {
-      id: 'post-maria-deadlift', type: 'RECORD', postedAt: iso('2027-01-13', '20:05'), actor: member('maria'),
-      record: { resultId: 'res-m-deadlift', benchmark: DEADLIFT, performedOn: '2027-01-12', scaled: false, score: score({ loadKg: 95 }), note: null, personalBest: true, previousBest: score({ loadKg: 87.5 }) },
-      reactions: reactions({ FIRE: 4, STRONG: 2, CLAP: 1 }),
-      commentCount: 2,
-      latestComment: { id: 'c-4', author: member('elena'), body: 'Звяр! Следващата седмица заедно на 100 💪', createdAt: iso('2027-01-14', '13:05') },
-      can: can({ hide: true, report: false }),
-    },
-    {
       id: 'post-ivan-fran', type: 'RECORD', postedAt: iso('2027-01-13', '19:40'), actor: member('ivan'),
       record: { resultId: 'res-i-fran', benchmark: FRAN, performedOn: '2027-01-13', scaled: false, score: score({ timeSeconds: 245 }), note: 'Thrusters unbroken до края.', personalBest: true, previousBest: score({ timeSeconds: 269 }) },
       reactions: reactions({ FIRE: 9, STRONG: 3 }),
@@ -514,6 +513,14 @@ function feedPosts(state) {
       commentCount: 1,
       latestComment: { id: 'c-5', author: member('georgi'), body: 'Добре дошла! Ще се видим в залата 🙂', createdAt: iso('2027-01-13', '10:40') },
       can: can(),
+    },
+    {
+      id: 'post-maria-deadlift', type: 'RECORD', postedAt: iso('2027-01-11', '20:05'), actor: member('maria'),
+      record: { resultId: 'res-m-deadlift', benchmark: DEADLIFT, performedOn: '2027-01-11', scaled: false, score: score({ loadKg: 95 }), note: null, personalBest: true, previousBest: score({ loadKg: 87.5 }) },
+      reactions: reactions({ FIRE: 4, STRONG: 2, CLAP: 1 }),
+      commentCount: 2,
+      latestComment: { id: 'c-4', author: member('elena'), body: 'Звяр! Следващата седмица заедно на 100 💪', createdAt: iso('2027-01-12', '13:05') },
+      can: can({ hide: true, report: false }),
     },
   ];
   return posts.map((post, i) => withMine({
@@ -536,10 +543,10 @@ const comment = (id, key, body, createdAt, replies = []) => ({
 /** The comments under the posts the video opens. */
 const COMMENTS = {
   'post-maria-deadlift': [
-    comment('c-m-1', 'nikolay', 'Чиста техника, гърбът стоеше перфектно. Следващата цел – 100 кг!', iso('2027-01-13', '20:31'), [
-      comment('c-m-2', 'maria', 'Благодаря! 💪', iso('2027-01-13', '20:44')),
+    comment('c-m-1', 'nikolay', 'Чиста техника, гърбът стоеше перфектно. Следващата цел – 100 кг!', iso('2027-01-11', '20:31'), [
+      comment('c-m-2', 'maria', 'Благодаря! 💪', iso('2027-01-11', '20:44')),
     ]),
-    comment('c-4', 'elena', 'Звяр! Следващата седмица заедно на 100 💪', iso('2027-01-14', '13:05')),
+    comment('c-4', 'elena', 'Звяр! Следващата седмица заедно на 100 💪', iso('2027-01-12', '13:05')),
   ],
 };
 
@@ -617,7 +624,7 @@ function overview(kind, state) {
     ];
     return [
       lift('bm-back-squat', 'Back Squat', squat, { ...entry(9, 'maria', { loadKg: 70 }) }),
-      lift('bm-deadlift', 'Deadlift', deadlift, { ...entry(11, 'maria', { loadKg: 95 }), performedOn: '2027-01-12' }),
+      lift('bm-deadlift', 'Deadlift', deadlift, { ...entry(11, 'maria', { loadKg: 95 }), performedOn: '2027-01-11' }),
     ];
   }
   const fran = franRx(state);
@@ -673,7 +680,8 @@ function myResults(state, benchmarkId) {
 /** Every /api request the trainee's pages make, answered from the data above. */
 export function createApi() {
   const state = {
-    booked: new Set(),
+    // Her Saturday 10:00 is booked already; the video shows how to cancel it.
+    booked: new Set(['slot-west-2027-01-16-1000']),
     claimed: new Set(),
     read: new Set(),
     readAll: false,

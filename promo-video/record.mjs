@@ -177,6 +177,59 @@ async function tap(locator, { hold = 350, after = 450, event = null } = {}) {
   await pause(after);
 }
 
+/**
+ * Draws attention to an element without tapping it: a pulsing red ring around it for `ms`
+ * (a popover, like the finger). Scroll first; the ring doesn't follow the page.
+ */
+async function spotlight(locator, ms) {
+  await locator.waitFor({ state: 'visible' });
+  const box = await locator.boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || box.y < 60 || box.y + box.height > viewport.height - 90) {
+    await scrollTo(locator, { offset: 160 });
+  }
+  const b = await locator.boundingBox();
+  await page.evaluate(({ x, y, w, h }) => {
+    let el = document.getElementById('promo-spotlight');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'promo-spotlight';
+      el.setAttribute('popover', 'manual');
+      document.body.appendChild(el);
+      const style = document.createElement('style');
+      style.textContent =
+        '@keyframes promo-pulse{0%{outline-offset:0;opacity:1}75%{outline-offset:12px;opacity:0}100%{outline-offset:12px;opacity:0}}' +
+        '#promo-spotlight .ring{position:absolute;inset:0;border-radius:inherit;border:3px solid #E5332A}' +
+        '#promo-spotlight .wave{position:absolute;inset:0;border-radius:inherit;outline:3px solid #E5332A;animation:promo-pulse 1.3s ease-out infinite}';
+      document.head.appendChild(style);
+    }
+    // A circle around an icon button, a pill around a wide one.
+    const pad = 7;
+    const round = w / h < 1.3;
+    const width = (round ? Math.max(w, h) : w) + pad * 2;
+    const height = (round ? Math.max(w, h) : h) + pad * 2;
+    el.style.cssText = [
+      'position:fixed', 'inset:auto', 'margin:0', 'padding:0', 'border:0', 'background:transparent',
+      `left:${x + w / 2 - width / 2}px`, `top:${y + h / 2 - height / 2}px`, `width:${width}px`, `height:${height}px`,
+      `border-radius:${height / 2}px`,
+      'overflow:visible', 'pointer-events:none', 'transition:opacity .3s ease', 'opacity:0',
+    ].join(';');
+    el.innerHTML = '<div class="ring"></div><div class="wave"></div>';
+    try { el.hidePopover(); } catch {}
+    el.showPopover();
+    requestAnimationFrame(() => { el.style.opacity = '1'; });
+  }, { x: b.x, y: b.y, w: b.width, h: b.height });
+  await pause(Math.min(ms, 400));
+  await snap('spotlight');
+  await pause(ms - Math.min(ms, 400));
+  await page.evaluate(() => {
+    const el = document.getElementById('promo-spotlight');
+    el.style.opacity = '0';
+    setTimeout(() => { try { el.hidePopover(); } catch {} }, 320);
+  });
+  await pause(350);
+}
+
 async function type(locator, text) {
   await locator.pressSequentially(text, { delay: CHECK ? 0 : 85 });
 }
@@ -206,101 +259,118 @@ await page.waitForTimeout(1500);
 
 await startCapture();
 
-// 1. Home: the subscription, the badges waiting, today's and tomorrow's trainings.
+// 1. Home: her punch card and the trainings of today and tomorrow, each with its "+".
 await scene('home');
-await pause(2600);
-await scrollBy(330, 1400);
-await pause(1600);
-await scrollBy(-330, 900);
-await pause(500);
+await pause(2800);
+await scrollTo(page.locator('#upcoming-day-2027-01-15'), { offset: 70, duration: 1400 });
+await pause(3000);
 
-// 2. Schedule: Friday's 18:30, its workout and exercises, booking it.
+// 2. Schedule: the week, the booking rules, her Saturday booking and how to cancel it (shown,
+// never tapped: the confirmation dialog is about to change), then Friday 18:30.
 await scene('schedule');
 await tap(tab('Разписание'));
 await page.getByTestId(`trainee-training-${FRIDAY_SLOT}`).waitFor();
-await pause(900);
-await scrollTo(page.getByTestId('trainee-day-2027-01-15'), { duration: 1400 });
-await pause(900);
+await pause(2000);
+const saturday = page.getByTestId('trainee-training-slot-west-2027-01-16-1000');
+await scrollTo(page.getByTestId('trainee-day-2027-01-16'), { offset: 60, duration: 1600 });
+await pause(1000);
+await spotlight(saturday.getByRole('button', { name: /^Откажи записването/ }), 4500);
+await pause(700);
+await scrollTo(page.getByTestId('trainee-day-2027-01-15'), { duration: 1300 });
+await pause(800);
 await tap(page.getByTestId(`trainee-training-${FRIDAY_SLOT}`).getByRole('link').first());
 await page.getByTestId('training-workout-summary').waitFor();
-await pause(1500);
 
-await scene('workout');
-await scrollTo(page.getByText('Тренировка на деня', { exact: true }), { duration: 1300 });
+// 3. The training's page: when, where, with whom, how many booked; the workout and its exercises.
+await scene('training');
 await pause(2600);
+await scrollTo(page.getByTestId('training-workout'), { duration: 1300 });
+await pause(2000);
 await scrollTo(page.getByTestId('training-exercise-ex-kb-swing'), { duration: 1500 });
-await pause(2200);
+await pause(2400);
 
+// 4. Booking it: the confirmation, the cancel button, the calendar buttons.
 await scene('book');
 await tap(page.getByRole('button', { name: /^Запиши ме за/ }));
 await page.getByTestId('google-calendar-button').waitFor();
-await pause(2800);
-await scrollTo(page.getByTestId('google-calendar-button'), { offset: 200, duration: 900 });
 await pause(2000);
+await spotlight(page.getByRole('button', { name: /^Откажи записването/ }).filter({ visible: true }).first(), 3000);
+await pause(500);
+await scrollTo(page.getByTestId('google-calendar-button'), { offset: 220, duration: 900 });
+await pause(1800);
 
-// 3. Badges: claim Unbroken (level 4), then this month's challenge and the achievements.
+// 5. Home again: the booking, the card, the subscriptions and every training she did.
+await scene('my-trainings');
+await tap(tab('Начало'));
+await page.getByTestId('my-bookings').waitFor();
+await page.evaluate(() => window.scrollTo(0, 0));
+await pause(500);
+await scrollTo(page.getByTestId('my-bookings'), { offset: 24, duration: 1200 });
+await pause(2200);
+await scrollTo(page.locator('#my-subscriptions-title'), { offset: 24, duration: 1500 });
+await pause(2500);
+await scrollTo(page.locator('#my-trainings-title'), { offset: 24, duration: 1500 });
+await pause(3000);
+
+// 6. Badges: claim Unbroken (level 4), then this month's challenge and the achievements.
 await scene('badges');
 await tap(tab('Значки'));
 await page.getByTestId('badges-to-claim').waitFor();
-await pause(1600);
+await pause(1500);
 await tap(page.getByRole('button', { name: 'Вземи всички' }));
 await page.getByTestId('badge-reveal-picture').waitFor().catch(() => {});
-await pause(4500);
+await pause(4000);
 await snap('reveal');
 await tap(page.getByRole('button', { name: 'Готово' }));
-await pause(800);
+await pause(700);
 
 await scene('challenge');
-await scrollTo(page.getByTestId('badges-month-goal'), { offset: 140, duration: 1200 });
-await pause(2300);
-await scrollTo(page.getByTestId('badges-grand-slam-2027'), { duration: 1200 });
+await scrollTo(page.getByTestId('badges-month-goal'), { offset: 140, duration: 1100 });
 await pause(2200);
-await scrollTo(page.getByTestId('badges-achievement-WEEK_STREAK'), { duration: 1300 });
-await pause(2600);
-await scrollTo(page.getByTestId('badges-achievement-TRAININGS'), { duration: 1300 });
-await pause(1500);
+await scrollTo(page.getByTestId('badges-grand-slam-2027'), { duration: 1100 });
+await pause(1900);
+await scrollTo(page.getByTestId('badges-achievement-WEEK_STREAK'), { duration: 1200 });
+await pause(2200);
 
-// 4. Notifications: the bell, then a reaction to her personal best.
+// 7. Notifications: the bell, then a reaction to her personal best.
 await scene('notifications');
 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
-await pause(700);
+await pause(600);
 await tap(page.getByTestId('notifications-bell').filter({ visible: true }));
 await page.getByTestId('notification-n-reactions').waitFor();
-await pause(3200);
+await pause(2800);
 await tap(page.getByTestId('notification-n-reactions'));
 await page.getByTestId('feed-comments').waitFor().catch(() => {});
-await pause(2600);
+await pause(2200);
 
-// 5. Feed: classes, badges and personal bests of the gym; a reaction.
+// 8. Feed: classes, badges and personal bests of the gym; a reaction.
 await scene('feed');
 await tap(tab('Общност'));
 await page.getByTestId('feed-post-post-class-thu').waitFor();
-await pause(2400);
-await scrollTo(page.getByTestId('feed-post-post-kaloyan-badges'), { duration: 1400 });
-await pause(2200);
+await pause(1900);
+await scrollTo(page.getByTestId('feed-post-post-kaloyan-badges'), { duration: 1300 });
+await pause(1700);
 const viktoria = page.getByTestId('feed-post-post-viktoria-squat');
-await scrollTo(viktoria, { duration: 1300 });
-await pause(1500);
+await scrollTo(viktoria, { duration: 1200 });
+await pause(1300);
 await tap(viktoria.getByRole('button', { name: 'Изберете реакция' }));
-await pause(700);
+await pause(600);
 await tap(page.getByRole('button', { name: 'Огън', exact: true }).filter({ visible: true }).first());
-await pause(1600);
-await scrollBy(420, 1400);
 await pause(1200);
 
-// 6. Records: Fran's leaderboard, logging a new personal best.
+// 9. Records: Fran's leaderboard, logging a new personal best.
 await scene('records');
 await tap(accountTab());
-await pause(900);
+await pause(800);
 await tap(sheet().getByRole('link', { name: 'Рекорди' }));
 await page.getByTestId('benchmark-card-bm-fran').waitFor();
-await pause(1200);
+await pause(1000);
 const fran = page.getByTestId('benchmark-card-bm-fran');
-await scrollTo(fran, { duration: 1400 });
-await pause(2400);
+await scrollTo(fran, { duration: 1300 });
+await pause(1800);
 await tap(fran.getByRole('link', { name: /Запиши резултат/ }));
 await page.getByTestId('result-form').waitFor();
-await pause(1000);
+await pause(800);
 
 await scene('log-result');
 await tap(page.getByLabel('Минути'));
@@ -308,35 +378,48 @@ await type(page.getByLabel('Минути'), '6');
 await tap(page.getByLabel('Секунди'));
 await type(page.getByLabel('Секунди'), '20');
 await tap(page.locator('#result-note'));
-await type(page.locator('#result-note'), 'Thrusters без почивка в първия рунд!');
-await pause(600);
+await type(page.locator('#result-note'), 'Без почивка!');
+await pause(400);
 await tap(page.getByRole('button', { name: 'Запази резултата' }));
 await page.getByTestId('leaderboard-res-maria-new').first().waitFor();
-await pause(1500);
-await scrollTo(page.getByTestId('leaderboard-res-maria-new').first(), { offset: 160, duration: 1400 });
-await pause(2800);
+await pause(1200);
+await scrollTo(page.getByTestId('leaderboard-res-maria-new').first(), { offset: 160, duration: 1300 });
+await pause(2400);
 
-// 7. Preferences: dark theme and English, then back.
+// 10. Stats: who she trains with most, her days, hours, coaches and gyms.
+await scene('stats');
+await tap(accountTab());
+await pause(800);
+await tap(sheet().getByRole('link', { name: 'Статистика' }));
+const lists = page.locator('app-ranked-list');
+await lists.first().waitFor();
+await pause(2400);
+await scrollTo(lists.nth(1), { offset: 24, duration: 1400 });
+await pause(2300);
+await scrollTo(lists.nth(3), { offset: 24, duration: 1300 });
+await pause(2400);
+
+// 11. Preferences: dark theme and English, then back.
 await scene('preferences');
 await tap(accountTab());
-await pause(900);
+await pause(700);
 await tap(sheet().getByText('Тъмна', { exact: true }), { event: 'dark-on' });
-await pause(1300);
+await pause(900);
 await tap(sheet().getByText('EN', { exact: true }));
-await pause(1400);
+await pause(900);
 await page.keyboard.press('Escape');
 await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null));
-await pause(1800);
+await pause(900);
 await tap(accountTab());
-await pause(700);
-await tap(sheet().getByText('БГ', { exact: true }));
-await pause(900);
-await tap(sheet().getByText('Светла', { exact: true }), { event: 'dark-off' });
-await pause(900);
+await pause(400);
+await tap(sheet().getByText('БГ', { exact: true }), { hold: 280, after: 350 });
+await pause(600);
+await tap(sheet().getByText('Светла', { exact: true }), { event: 'dark-off', hold: 280, after: 350 });
+await pause(600);
 await page.keyboard.press('Escape');
 await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null));
 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
-await pause(1300);
+await pause(1200);
 
 await scene('end');
 await snap('end');
