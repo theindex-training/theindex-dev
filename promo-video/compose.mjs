@@ -72,9 +72,30 @@ const background = page(
 );
 
 const screenRadius = 55 * S;
+
+/**
+ * The background outside the phone's outline: the app video is a rectangle, and its corners
+ * would show past the phone's rounded corners. An SVG mask with a hole the shape of the phone.
+ */
+function outsidePhone() {
+  const r = screenRadius + BEZEL;
+  const { x, y, width: w, height: h } = phone;
+  const d =
+    `M0 0H${CANVAS.width}V${CANVAS.height}H0Z ` +
+    `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}` +
+    `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS.width}" height="${CANVAS.height}"><path fill="#fff" fill-rule="evenodd" d="${d}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 const frame = page(
-  `<div class="phone"></div><div class="island"></div><div class="home"></div>`,
-  `.phone{position:absolute;left:${phone.x}px;top:${phone.y}px;width:${phone.width}px;height:${phone.height}px;
+  `<div class="outside"><div class="bg"></div></div><div class="phone"></div><div class="island"></div><div class="home"></div>`,
+  `.outside{position:absolute;inset:0;-webkit-mask-image:${outsidePhone()};mask-image:${outsidePhone()};
+     -webkit-mask-size:100% 100%;mask-size:100% 100%}
+   .bg{position:absolute;inset:0;background:#0E0E0D}
+   .bg::before{content:"";position:absolute;left:50%;top:${phone.y + phone.height / 2}px;width:1500px;height:1500px;
+     transform:translate(-50%,-50%);background:radial-gradient(circle, rgba(128,0,0,.55) 0%, rgba(128,0,0,.18) 38%, rgba(14,14,13,0) 70%)}
+   .phone{position:absolute;left:${phone.x}px;top:${phone.y}px;width:${phone.width}px;height:${phone.height}px;
      border-radius:${screenRadius + BEZEL}px;
      background:transparent;
      box-shadow:0 0 0 ${BEZEL}px #1b1b1d inset, 0 0 0 ${BEZEL + 3}px #3a3a3e inset, 0 30px 80px rgba(0,0,0,.6);
